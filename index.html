@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>도망가는 캐릭터</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom right, #fff7ed, #fee2e2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+        }
+
+        .instruction {
+            position: absolute;
+            top: 50px;
+            color: #4b5563;
+            font-size: 1.2rem;
+        }
+
+        #character {
+            position: relative;
+            transition: transform 0.15s ease-out;
+            cursor: pointer;
+        }
+
+        #character.calm {
+            transition: transform 0.6s ease-out;
+        }
+
+        #character.returning {
+            transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .tooltip {
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            font-size: 12px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+
+        .tooltip.show {
+            opacity: 1;
+        }
+
+        /* 눈 애니메이션 */
+        .eye-normal, .eye-scared {
+            transition: opacity 0.2s ease;
+        }
+
+        .eye-normal {
+            opacity: 1;
+        }
+
+        .eye-scared {
+            opacity: 0;
+        }
+
+        .eyes.scared .eye-normal {
+            opacity: 0;
+        }
+
+        .eyes.scared .eye-scared {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+<div class="instruction">마우스를 캐릭터에 가까이 가져가보세요! 👆</div>
+
+<div id="character" class="calm">
+    <div class="tooltip" id="tooltip">도망가요! 😱</div>
+    <svg width="66" height="52" viewBox="0 0 66 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 왼쪽 더듬이 -->
+        <rect x="0" y="13" width="6" height="13" fill="#F87171"/>
+        <!-- 오른쪽 더듬이 -->
+        <rect x="60" y="13" width="6" height="13" fill="#F87171"/>
+
+        <!-- 다리들 -->
+        <rect x="6" y="39" width="6" height="13" fill="#F87171"/>
+        <rect x="18" y="39" width="6" height="13" fill="#F87171"/>
+        <rect x="42" y="39" width="6" height="13" fill="#F87171"/>
+        <rect x="54" y="39" width="6" height="13" fill="#F87171"/>
+
+        <!-- 몸통 -->
+        <rect x="6" width="54" height="39" fill="#F87171"/>
+
+        <!-- 눈 그룹 -->
+        <g id="eyes" class="eyes">
+            <!-- 일반 눈 (정사각형) -->
+            <rect class="eye-normal" x="12" y="13" width="6" height="6.5" fill="black"/>
+            <rect class="eye-normal" x="48" y="13" width="6" height="6.5" fill="black"/>
+
+            <!-- 찡그린 눈 (> <) -->
+            <!-- 왼쪽 눈: > -->
+            <path class="eye-scared" d="M 12 13 L 18 16.25 L 12 19.5 Z" fill="black"/>
+            <!-- 오른쪽 눈: < -->
+            <path class="eye-scared" d="M 54 13 L 48 16.25 L 54 19.5 Z" fill="black"/>
+        </g>
+    </svg>
+</div>
+
+<script>
+    const character = document.getElementById('character');
+    const tooltip = document.getElementById('tooltip');
+    const eyes = document.getElementById('eyes');
+
+    let characterPos = { x: 0, y: 0 };
+    const fleeDistance = 200;
+    const fleeMultiplier = 0.5;
+    const maxDistance = 150;
+    const returnThreshold = 250;
+    const returnSpeed = 0.15;
+
+    let isReturning = false;
+    let animationFrame;
+
+    // 눈을 찡그린 상태로 변경
+    function scareEyes() {
+        eyes.classList.add('scared');
+    }
+
+    // 눈을 원래 상태로 복구
+    function normalEyes() {
+        eyes.classList.remove('scared');
+    }
+
+    // 원위치로 돌아가는 함수
+    function returnToOrigin() {
+        const distance = Math.sqrt(characterPos.x ** 2 + characterPos.y ** 2);
+
+        if (distance < 0.5) {
+            characterPos.x = 0;
+            characterPos.y = 0;
+            character.style.transform = `translate(0px, 0px)`;
+            isReturning = false;
+            cancelAnimationFrame(animationFrame);
+            normalEyes();
+            return;
+        }
+
+        characterPos.x *= (1 - returnSpeed);
+        characterPos.y *= (1 - returnSpeed);
+        character.style.transform = `translate(${characterPos.x}px, ${characterPos.y}px)`;
+
+        animationFrame = requestAnimationFrame(returnToOrigin);
+    }
+
+    document.addEventListener('mousemove', (e) => {
+        const rect = character.getBoundingClientRect();
+        const charCenterX = rect.left + rect.width / 2;
+        const charCenterY = rect.top + rect.height / 2;
+
+        const dx = charCenterX - e.clientX;
+        const dy = charCenterY - e.clientY;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (distance < fleeDistance) {
+            if (isReturning) {
+                isReturning = false;
+                cancelAnimationFrame(animationFrame);
+                character.classList.remove('returning');
+            }
+
+            const angle = Math.atan2(dy, dx);
+            const force = (fleeDistance - distance) * fleeMultiplier;
+
+            characterPos.x += Math.cos(angle) * force * 0.1;
+            characterPos.y += Math.sin(angle) * force * 0.1;
+
+            const currentDistance = Math.sqrt(characterPos.x ** 2 + characterPos.y ** 2);
+            if (currentDistance > maxDistance) {
+                const limitAngle = Math.atan2(characterPos.y, characterPos.x);
+                characterPos.x = Math.cos(limitAngle) * maxDistance;
+                characterPos.y = Math.sin(limitAngle) * maxDistance;
+            }
+
+            character.classList.remove('calm');
+            character.classList.remove('returning');
+            tooltip.classList.add('show');
+            scareEyes();
+
+            character.style.transform = `translate(${characterPos.x}px, ${characterPos.y}px)`;
+        }
+        else if (distance > returnThreshold && !isReturning) {
+            const currentDistance = Math.sqrt(characterPos.x ** 2 + characterPos.y ** 2);
+
+            if (currentDistance > 1) {
+                isReturning = true;
+                character.classList.add('returning');
+                tooltip.classList.remove('show');
+                returnToOrigin();
+            }
+        }
+
+        if (distance >= fleeDistance && distance <= returnThreshold) {
+            character.classList.add('calm');
+            tooltip.classList.remove('show');
+            normalEyes();
+        }
+    });
+</script>
+</body>
+</html>
